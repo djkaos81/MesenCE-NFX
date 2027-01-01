@@ -15,7 +15,7 @@ On the [releases page](../../releases). Each package holds a READ-ME.txt with th
 | `MesenCE-NFX-1.0.0-retroarch.zip` | core for RetroArch: Linux, Windows, macOS |
 | `NFX-player-1.0.0-no-games.html` | a page for Chrome or Edge that opens a game file |
 
-No games are in them. Version 1.0.0 was tested under Wine and in an Arch Linux container; an earlier test version ran on a real Windows PC. The RetroArch cores of 1.0.0 were not tried in RetroArch yet; an earlier Linux version ran there. Never tried: gamepads, anything on a Mac. There is no desktop program for the Mac. The programs are not signed, so Windows may warn.
+No games are in them. Version 1.0.0 was played on a real Linux PC (CachyOS) and tested under Wine; an earlier test version ran on a real Windows PC. The RetroArch cores of 1.0.0 were not tried in RetroArch yet; an earlier Linux version ran there. Never tried: gamepads, anything on a Mac. There is no desktop program for the Mac. The programs are not signed, so Windows may warn.
 
 ## Where the rest is
 - **NFX Doom, the ROM builder:** https://github.com/djkaos81/nfx-doom
