@@ -1,0 +1,1 @@
+`page.html` is the page, `build.py` puts the player and the games into it. For itch.io: kind of project HTML, upload the zip with `index.html` (or the one file), size 960 x 720, "Mobile friendly" on, full screen button off (the page has its own).

@@ -1,0 +1,33 @@
+# Software Information
+display_name = "Nintendo - NES / Famicom (MesenCE-NFX)"
+authors = "Sour|MesenCE contributors|djkaos81"
+supported_extensions = "nes|unf|unif"
+corename = "MesenCE-NFX"
+license = "GPLv3"
+permissions = ""
+display_version = "1.0.0"
+categories = "Emulator"
+
+# Hardware Information
+manufacturer = "Nintendo"
+systemname = "Nintendo Entertainment System"
+systemid = "nes"
+
+# Libretro Features
+database = "Nintendo - Nintendo Entertainment System"
+supports_no_game = "false"
+savestate = "true"
+savestate_features = "deterministic"
+cheats = "false"
+input_descriptors = "true"
+memory_descriptors = "false"
+libretro_saves = "true"
+core_options = "true"
+core_options_version = "0"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "false"
+disk_control = "false"
+is_experimental = "true"
+
+description = "The NES part of MesenCE with the NFX NES Enhancement Chip Family for the original EverDrive N8 (NX-2D, NX-SS, NX-3D, NX-3DZ, NX-RAY, NX-FPS, each with NX-AUDIO). An independent fork, not made or supported by the MesenCE project."
