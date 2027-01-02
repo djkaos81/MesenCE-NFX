@@ -352,6 +352,11 @@ uint8_t CartChips::MapperReadVram(uint16_t addr, MemoryOperationType operationTy
 		return InternalReadVram(addr);
 	}
 
+	if((cycle <= 256 || cycle >= 321) && ((cycle - 1) & 7)) {
+		//The second to fourth read of 8 dots: answered already, the models need not hear of them
+		return (cycle > 256 || scanline >= 0) ? ReadBackground(addr, cycle, scanline) : InternalReadVram(addr);
+	}
+
 	UpdateConsoleState();
 	if(cycle <= 256 || cycle >= 321) {
 		if(cycle == 321) {

@@ -10,12 +10,15 @@ On the [releases page](../../releases). Each package holds a READ-ME.txt with th
 
 | File | For |
 |---|---|
-| `MesenCE-NFX-1.0.0-windows-x64.zip` | Windows 10 and 11, 64-bit. Needs Microsoft's free .NET 10 Desktop Runtime (x64); the program offers the download if it is missing |
-| `MesenCE-NFX-1.0.0-linux-x64.tar.gz` | Linux on a 64-bit PC, from late 2023 or newer (glibc 2.38) |
-| `MesenCE-NFX-1.0.0-retroarch.zip` | core for RetroArch: Linux, Windows, macOS |
-| `NFX-player-1.0.0-no-games.html` | a page for Chrome or Edge that opens a game file |
+| `MesenCE-NFX-1.0.1-windows-x64.zip` | Windows 10 and 11, 64-bit. Needs Microsoft's free .NET 10 Desktop Runtime (x64); the program offers the download if it is missing |
+| `MesenCE-NFX-1.0.1-linux-x64.tar.gz` | Linux on a 64-bit PC, from late 2023 or newer (glibc 2.38) |
+| `MesenCE-NFX-1.0.1-retroarch.zip` | core for RetroArch: Linux, Windows, macOS |
+| `NFX-player-1.0.1-no-games.html` | a page for Chrome or Edge that opens a game file |
 
-No games are in them. Version 1.0.0 was played on a real Linux PC (CachyOS) and tested under Wine; an earlier test version ran on a real Windows PC. The RetroArch cores of 1.0.0 were not tried in RetroArch yet; an earlier Linux version ran there. Never tried: gamepads, anything on a Mac. There is no desktop program for the Mac. The programs are not signed, so Windows may warn.
+No games are in them. A test version of 1.0.1 was played on a real Linux PC (CachyOS). The released 1.0.1 was tested under Wine and in an Arch Linux container; an earlier test version ran on a real Windows PC. The RetroArch cores of 1.0.1 were not tried in RetroArch yet; an earlier Linux version ran there. Never tried: gamepads, anything on a Mac. There is no desktop program for the Mac. The programs are not signed, so Windows may warn.
+
+## New in 1.0.1
+Fewer gaps in the sound of the polygon games on slower computers, above all on Linux laptops. The full list is in [CHANGES-NFX.md](CHANGES-NFX.md). Settings, keys and saved games stay as they are. Save states of 1.0.0 work too.
 
 ## Where the rest is
 - **NFX Doom, the ROM builder:** https://github.com/djkaos81/nfx-doom
@@ -38,9 +41,9 @@ The six chips in `Core/NES/Mappers/CartChips`:
 
 The mapper numbers are my own choice, not an official assignment. Also new: a libretro core in `Libretro`. Settings and saves have their own folder, and the program does not look for updates.
 
-Changed by djkaos81 in December 2026, from MesenCE commit ab091ea0. All changes and how the released files are built: [BUILD-NFX.md](BUILD-NFX.md).
+Changed by djkaos81 in December 2026 and January 2027, from MesenCE commit ab091ea0. All changes and how the released files are built: [BUILD-NFX.md](BUILD-NFX.md).
 
-The small player for web browsers is a program of its own, made from FCEUmm: folder `browser-player` of the repository, or the archive `NFX-browser-player-1.0.0-source.tar.gz`.
+The small player for web browsers is a program of its own, made from FCEUmm: folder `browser-player` of the repository, or the archive `NFX-browser-player-1.0.1-source.tar.gz`.
 
 ## License
 The fork as a whole is under the GPL, version 3 or later, without any warranty: [LICENSE](LICENSE). The chip models in `CartChips/model` are partly under the GPL, version 2 or later. Mesen and MesenCE are the work of Sour and the MesenCE contributors. The notices of all outside parts are in `THIRD-PARTY-NOTICES.txt` in every package.

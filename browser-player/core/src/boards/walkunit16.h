@@ -17,7 +17,7 @@ static int64_t u_div(int64_t a, int64_t b) { int64_t q = (a < 0 ? -a : a) / b; r
 #define U_REC 9
 static int64_t u_floor(int64_t v, int s) { return v >> s; }
 static int u_code(int64_t v) { static const int sh[4] = {0, 2, 4, 7}; int e; for (e = 0; e < 4; e++) { int64_t m = v >> sh[e]; if (m >= -1024 && m < 1024) return (int)(m << sh[e]); } return v < 0 ? -131072 : 1023 << 7; }	/* what is left of a number after its 13 bits */
-static int u_float(int64_t v) { int x; v = (int64_t)((uint64_t)v << 41) >> 41;	/* 23 bits in the chip */ if (v < 1024) return 0; if (v >= 262144) return 511; for (x = 10; v >> (x + 1); x++) ; return (x - 10) * 64 + (int)(v >> (x - 6) & 63); }
+static int u_float(int64_t v) { int x; v = (int64_t)((uint64_t)v << 41) >> 41;	/* 23 bits in the chip */ if (v < 1024) return 0; if (v >= 262144) return 511; x = 31 - __builtin_clz((unsigned)v); return (x - 10) * 64 + (int)(v >> (x - 6) & 63); }
 /* one record from four corners in camera coordinates: 0 = not visible */
 static int u_shape(int64_t c[4][3], const int *l, const upoly *p, urec *o) {
 	int i, a, top, o1 = 0, o2 = 0, o3 = 0, o4 = 0, x[4], y[4], L[4]; int64_t Z[4], z[4]; int64_t area, h1, h2, d;
@@ -105,34 +105,42 @@ static int u_edge(const urec *r, int c, int e, int m, int *x, int *s, int *last)
 	return -1;
 }
 /* strips: attribute, low plane, high plane of 240 lines x 32 */
-static uint8_t u_tie[240 * 32];	/* strips in which two polygons are equally near: there the order of arrival decides */
 static const uint8_t *u_drop; static const int16_t *u_blank;	/* records that the line engine leaves out and dots at the left of a line that come too late (polystore.h), or 0 */
 static uint16_t u_sh[240][256];      /* the number of every dot, 9 bits */
+#include "polyrow.h"
 static void u_draw(const utab *t, const urec *r, int n) {
-	static uint16_t eq[240][256]; memset(eq, 0, sizeof eq); memset(u_tie, 0, sizeof u_tie);
-	static uint16_t pr[240][256]; uint16_t (*sh)[256] = u_sh; int i, y, x, q;
+	static uint16_t pr[240][256]; uint16_t (*sh)[256] = u_sh; int i, y, x;
 	memset(u_sh, 0, sizeof u_sh); memset(pr, 0, sizeof pr);
 	for (i = 0; i < n; i++, r++) {
 		int k[2] = {0, 0}, ex[2], es[2], el[2] = {-1, -1}, lb = 0, first = 1, f = r->base >= t->plain ? 5 : r->base >= t->f1 ? 1 : 0; if (u_drop && u_drop[i]) continue;
-		for (y = 0; y < 240; y++) {
+		for (y = r->y[0] > 2 ? (r->y[0] + 1) >> 2 : 0; y < 240; y++) {	/* from the first line whose middle 4 x y + 2 the polygon reaches */
 			int c = 4 * y + 2, e, l, h, x0, x1; if (r->y[0] > c) continue;
 			if (first) { first = 0; lb = r->lev * (t->form & 2 ? 64 : 32) + ((r->gy * (c - r->y[0]) - r->gx * r->x[0]) >> 2); }
 			for (e = 0; e < 2; e++) if (el[e] < y) if ((k[e] = u_edge(r, c, e, k[e], &ex[e], &es[e], &el[e])) < 0) goto done;
 			l = ex[0] < ex[1] ? ex[0] : ex[1]; h = ex[0] < ex[1] ? ex[1] : ex[0]; x0 = (l + 255) >> 9; x1 = (h + 255) >> 9; if (x0 < 0) x0 = 0; if (x1 > 256) x1 = 256;
+			if (t->form & 2 && x0 < x1) {	/* eight dots at a time */
+				int odd = r->dots ? y & 1 : -1;
+#if defined FARORDER || defined PLAINORDER
+				pr_flat(sh[y], pr[y], r->prio, x0, x1, lb, r->gx, f, r->base, odd);
+#else
+				pr_deep(sh[y], pr[y], (int64_t)r->az * 16 + ((int64_t)r->cz * (c - r->y[0]) >> 2) + ((int64_t)r->bz * (4 * (x0 & ~3) + 2 - r->x[0]) >> 2), 4 * r->bz, x0, x1, lb, r->gx, f, r->base, odd);
+#endif
+			} else if (x0 < x1) {
 			int64_t zz = (int64_t)r->az * 16 + ((int64_t)r->cz * (c - r->y[0]) >> 2) + ((int64_t)r->bz * (4 * (x0 & ~3) + 2 - r->x[0]) >> 2); int w = x0 >> 2, e0 = u_float(zz), e1 = u_float(zz += 4 * r->bz), dz, prio;
 			for (x = x0; x < x1; x++) if (x >> 2 != w ? (w = x >> 2, e0 = e1, e1 = u_float(zz += 4 * r->bz)) : 0, dz = e1 - e0, prio = PRIO(e0 + (x & 1 ? dz >> 2 : 0) + (x & 2 ? dz >> 1 : 0)), prio >= pr[y][x] && !(r->dots && (x + y & 1)) /* equal: below */) { int v = t->form & 2 ? (int16_t)(lb + r->gx * x) >> 9 : (lb + r->gx * x) >> 8; v = v < 0 ? 0 : v > 31 ? 31 : v; v = r->base + (v >> f); if (prio > pr[y][x] || v > sh[y][x]) sh[y][x] = v; pr[y][x] = prio;	/* M16: the largest of {order, shade} stays, whatever came first */ }
+			}
 			ex[0] += es[0]; ex[1] += es[1]; lb += r->gy;
 		}
 	done:;
 	}
 	if (u_blank) for (y = 0; y < 240; y++) memset(sh[y], 0, u_blank[y] * sizeof sh[y][0]);
-	for (y = 0; y < 240; y++) for (q = 0; q < 32; q++) for (x = 0; x < 8; x++) u_tie[y * 32 + q] |= eq[y][q * 8 + x];
 }
 /* the colours of tile q in line y, with the tables as they are now: palette, two bit planes */
 static void u_cell(const utab *t, int y, int q, uint8_t *out) {
-	static const uint8_t bay[4][4] = { {0,4,1,5}, {6,2,7,3}, {1,5,0,4}, {7,3,6,2} }; const uint16_t *sh = u_sh[y] + q * 8; int p, x, best = 0, bc = 1 << 30, lo = 0, hi = 0;
-	for (p = 0; p < 4; p++) { int c = 0; for (x = 0; x < 8; x++) c += t->pair[t->shade[sh[x] & 511] & 63] >> (8 * p + 4) & 15; if (c < bc) { bc = c; best = p; } }
-	for (x = 0; x < 8; x++) { int s = t->shade[sh[x] & 511], v = t->pair[s & 63] >> (8 * best) >> (bay[y & 3][x & 3] < (s >> 6) ? 2 : 0) & 3; lo = lo * 2 + (v & 1); hi = hi * 2 + (v >> 1); }
+	static const uint8_t bay[4][4] = { {0,4,1,5}, {6,2,7,3}, {1,5,0,4}, {7,3,6,2} }; const uint16_t *sh = u_sh[y] + q * 8; int x, best = 0, bc, lo = 0, hi = 0; uint32_t sum = 0, w[8]; uint8_t far_[8];
+	for (x = 0; x < 8; x++) { int s = t->shade[sh[x] & 511]; far_[x] = s >> 6; w[x] = t->pair[s & 63]; sum += w[x] >> 4 & 0x0F0F0F0F; }	/* how badly each palette fits, four sums of at most 120 side by side */
+	bc = sum & 255; if ((int)(sum >> 8 & 255) < bc) { bc = sum >> 8 & 255; best = 1; } if ((int)(sum >> 16 & 255) < bc) { bc = sum >> 16 & 255; best = 2; } if ((int)(sum >> 24) < bc) best = 3;
+	for (x = 0; x < 8; x++) { int v = w[x] >> (8 * best) >> (bay[y & 3][x & 3] < far_[x] ? 2 : 0) & 3; lo = lo * 2 + (v & 1); hi = hi * 2 + (v >> 1); }
 	out[0] = best; out[1] = lo; out[2] = hi;
 }
 /* polygon n of a scene from picture memory (layout: mapper_m6_live.v) */

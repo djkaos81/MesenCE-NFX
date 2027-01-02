@@ -39,7 +39,7 @@ double SoundResampler::GetTargetRateAdjustment()
 			constexpr int32_t maxGap = 3;
 			constexpr int32_t maxSubAdjustment = 3600;
 
-			int32_t requestedLatency = (int32_t)cfg.AudioLatency;
+			int32_t requestedLatency = (int32_t)(cfg.AudioLatency + stats.ExtraLatency);
 			double latencyGap = stats.AverageLatency - requestedLatency;
 			double adjustment = std::min(0.0025, (std::ceil((std::abs(latencyGap) - maxGap) * 8)) * 0.00003125);
 

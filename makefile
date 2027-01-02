@@ -264,6 +264,16 @@ pgohelper: InteropDLL/$(OBJFOLDER)/$(SHAREDLIB)
 CXXFLAGS += -MMD
 -include $(COREOBJ:.o=.d) $(CHIPOBJ:.o=.d) $(UTILOBJ:.o=.d) $(DLLOBJ:.o=.d) $(LINUXOBJ:.o=.d) $(SDLOBJ:.o=.d)
 
+#What the NES part does most, measured while playing, so that the compiler can arrange it well. Only the NES part, or the other systems would become slower.
+#To measure again: build with NESPROFILE=make, play, then: llvm-profdata merge -o Libretro/nes.profdata *.profraw
+NESPROFILE ?= Libretro/nes.profdata
+NESPROFFLAGS := $(if $(filter make,$(NESPROFILE)),-fprofile-instr-generate,$(if $(filter true,$(USE_GCC)),,$(if $(wildcard $(NESPROFILE)),-fprofile-instr-use=$(CURDIR)/$(NESPROFILE) -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled)))
+$(filter Core/NES/%,$(COREOBJ)): CXXFLAGS += $(NESPROFFLAGS)
+$(CHIPOBJ): CFLAGS += $(NESPROFFLAGS)
+ifeq ($(NESPROFILE),make)
+	LINKOPTIONS += -fprofile-instr-generate
+endif
+
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 	

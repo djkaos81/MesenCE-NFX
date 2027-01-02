@@ -54,7 +54,7 @@ void DebugStats::DisplayStats(Emulator* emu, DebugHud* hud)
 	hud->DrawString(10, 10, "Audio Stats", 0xFFFFFF, 0xFF000000, 1);
 	hud->DrawString(10, 21, "Latency: ", 0xFFFFFF, 0xFF000000, 1);
 
-	int color = (stats.AverageLatency > 0 && std::abs(stats.AverageLatency - audioCfg.AudioLatency) > 3) ? 0xFF0000 : 0xFFFFFF;
+	int color = (stats.AverageLatency > 0 && std::abs(stats.AverageLatency - audioCfg.AudioLatency - stats.ExtraLatency) > 3) ? 0xFF0000 : 0xFFFFFF;
 	hud->DrawString(54, 21, StringUtilities::ToString(stats.AverageLatency, 2), color, 0xFF000000, 1);
 
 	hud->DrawString(10, 30, "Underruns: " + std::to_string(stats.BufferUnderrunEventCount), 0xFFFFFF, 0xFF000000, 1);

@@ -26,7 +26,7 @@ namespace Mesen.Windows
 
 		public AboutWindow()
 		{
-			Version = "1.0.0, made from MesenCE " + EmuApi.GetMesenVersion().ToString();
+			Version = "1.0.1, made from MesenCE " + EmuApi.GetMesenVersion().ToString();
 			BuildDate = EmuApi.GetMesenBuildDate();
 			RuntimeVersion = ".NET " + Environment.Version;
 			RuntimeVersion += RuntimeFeature.IsDynamicCodeSupported ? " (JIT)" : " (AOT)";

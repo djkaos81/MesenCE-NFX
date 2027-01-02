@@ -2,6 +2,8 @@
 #include "Sdl/include/Sdl2.h"
 #include "Core/Shared/Audio/BaseSoundManager.h"
 
+#include <atomic>
+
 class Emulator;
 
 class SdlSoundManager : public BaseSoundManager
@@ -17,6 +19,7 @@ public:
 	void Stop();
 
 	void ProcessEndOfFrame();
+	AudioStatistics GetStatistics();
 
 	string GetAvailableDevices();
 	void SetAudioDevice(string deviceName);
@@ -42,4 +45,18 @@ private:
 	uint8_t* _buffer = nullptr;
 	uint32_t _writePosition = 0;
 	uint32_t _readPosition = 0;
+
+	//When the sound runs dry (the computer is too slow for a moment), it fades out, waits until enough is there again and fades in.
+	//Each time the buffer grows a bit, so that it happens less often.
+	static constexpr uint32_t CushionStep = 15;
+	static constexpr uint32_t MaxCushion = 90;
+	static constexpr int FadeLength = 128;
+	std::atomic<uint32_t> _cushion = 0;
+	bool _playing = false;
+	std::atomic<bool> _refilling = false;
+	int _fadeIn = 0;
+	int16_t _lastSample[2] = {};
+
+	uint32_t GetFill(uint32_t writePosition);
+	int32_t GetByteLatency();
 };

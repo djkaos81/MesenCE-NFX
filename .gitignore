@@ -183,6 +183,7 @@ Docs/*.exe
 PGOHelper/PGOMesenHome
 *.profraw
 *.profdata
+!/Libretro/nes.profdata
 
 packages/*
 

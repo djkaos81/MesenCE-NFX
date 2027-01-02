@@ -1,5 +1,10 @@
 /* The order in which the polygon chips work through a picture: only needed when more than 192 are to be seen, for then those that come last are left out.
    Made from the chips themselves (pl_feed13.v, pl_xf13.v, pl_xf13f.v): the steps of the transform unit are carried out one by one, because the time each polygon takes decides which one comes next.  GPL-3.0-or-later */
+#ifdef FARORDER
+#define PO_FAST 1	/* NX-3D */
+#else
+#define PO_FAST 0	/* NX-3DZ */
+#endif
 #define PO_LO 44
 #define PO_N 430
 static const int32_t po_steps[2][PO_N] = {	/* registers and steps of the transform unit: pl_store13.v (depth chip), pl_store11.v (fast chip) */
@@ -37,13 +42,13 @@ static const int32_t po_steps[2][PO_N] = {	/* registers and steps of the transfo
 static const int32_t po_mul[16] = {0x3d2fb,0x3,0x212db,0x27f11,0x3c058,0x3,0x3c459,0xb,0x2c85a,0x27e4b,0x3f258,0x3,0x3f659,0xb,0x33a5a,0xfe4b};	/* the steps that multiply a run's matrix with the camera */
 #define PO_S18(v) ((int32_t)((uint32_t)(v) << 14) >> 14)
 #define PO_S36(v) ((int64_t)((uint64_t)(v) << 28) >> 28)
-/* NX-3D: ONE store of 384 places for the picture on the screen and the one being made (pl_line15.v). fre = clock at which a place becomes free, wa = the place that is offered, ok = clock from which it is known to be free */
+/* NX-3D from number 762 on: ONE store of 384 places for the picture on the screen and the one being made (pl_line15.v). fre = clock at which a place becomes free, wa = the place that is offered, ok = clock from which it is known to be free */
 #define PO_NEVER ((int64_t)1 << 40)
-/* NX-3DZ: the last word of a record can only be written while the line engine doesn't need that memory (free8 in pl_line16.v); a bit = 1: it needs it at that clock */
+/* NX-3DZ, number 763: the last word of a record can only be written while the line engine doesn't need that memory (free8 in pl_line16.v); a bit = 1: it needs it at that clock */
 static uint8_t po_no8[95700]; static int po_has8;
 static void po_need8(int64_t a, int64_t b) { if (!po_has8) return; if (a < 0) a = 0; if (b > 765500) b = 765500; for (; a < b && a & 7; a++) po_no8[a >> 3] |= 1 << (a & 7); for (; a + 8 <= b; a += 8) po_no8[a >> 3] = 255; for (; a < b; a++) po_no8[a >> 3] |= 1 << (a & 7); }
 #define PO_NO8(k) ((k) >= 0 && (k) < 765500 && po_no8[(k) >> 3] >> ((k) & 7) & 1)
-static int po_odd;	/* in every other picture the console leaves out one dot, 9 clocks, before line 0 */
+static int po_odd;	/* 762: in every other picture the console leaves out one dot, 9 clocks, before line 0 */
 #define PO_END (po_odd ? 765323 : 765333)	/* the picture is over */
 typedef struct {
 	int64_t fre[384], ok, last, done;	/* clocks: last place taken, all work done */
@@ -66,36 +71,42 @@ static int po_place(int f, int n, int rot, int x0, int x1, int x2, int x3, int p
 static int po_mix(int f, int n, int p, int cr) { int r = (f >> 3 & 3) == 3 ? p & 3 : f >> 3 & 3, c = (f & 7) == 4 ? n : f & 3; return f & 64 ? 512 | (f & 32 ? cr : 14) << 4 | r << 2 | c : (f & 32) | ((f & 5) == 5 ? 16 : 0) | r << 2 | c; }
 /* one polygon (run `run`, its 32 bytes in slot `slot`), `go` = the clock at which it is taken up; *take = clock at which its slot is free again. Returns the clock at which the unit rests again; *sent = records */
 #define PO_SHUT(c, v) { int64_t c_ = (c); if (c_ < 800000) { if (v) u->shut[c_ >> 3] |= 1 << (c_ & 7); else u->shut[c_ >> 3] &= ~(1 << (c_ & 7)); } }	/* clocks at which the feeder cannot read the table of the runs, because the unit needs the memory */
-static int64_t po_shape(po_unit *u, int run, int slot, int nofog, int64_t go, int64_t *take, int *sent) {
-	int32_t *M = u->m; int64_t t = go + 3, acc = 0; int start = u->made && u->cr == run, pc = start ? 96 : 376, i = 0, rot = 0, rt = 0, fl = 31, any = 0, r = 0, h = 0, e = 4, w = 0, k = 0, ia = 0, ib = 0, p = 0, s = 0, seen = 0, cl = 0, cull = 0, base = 0, prio = 0, guard = 0;
-	int64_t dv = 0; int dneg = 0; *sent = 0; u->made = 1; u->cr = run; PO_SHUT(go + 1, 1);
-	while (++guard < 4000) {
-		int mix = pc >> 8 & 1, at = (pc & 511) * 2, lo = M[at] & 0x3FFFF, hi = M[at + 1] & 0x3FFFF, fa = lo & 127, fb = lo >> 7 & 127, fc = (hi << 18 >> 14 | lo >> 14) & 127, op = hi >> 3 & 7, sh = hi >> 6 & 3, tg = hi >> 8 & 127, cond = hi >> 15 & 7;
+/* One step.  known: pc is a number the compiler knows and the step is one of the chip's own, which nothing can overwrite */
+typedef struct { int64_t t, acc, dv; int pc, i, rot, rt, fl, any, r, h, e, w, k, ia, ib, p, s, seen, cl, cull, base, prio, dneg; } po_now;
+#if defined __BYTE_ORDER__ && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define PO_BITS(x) __builtin_bswap16(x)
+#else
+#define PO_BITS(x) (x)
+#endif
+static inline __attribute__((always_inline)) int po_step(po_unit *u, po_now *v, const int fast, const int known, const int pc, int run, int slot, int nofog, int64_t *take, int *sent) {
+		int32_t *M = u->m; int64_t t = v->t, acc = v->acc, dv = v->dv; int i = v->i, rot = v->rot, rt = v->rt, fl = v->fl, any = v->any, r = v->r, h = v->h, e = v->e, w = v->w, k = v->k, ia = v->ia, ib = v->ib, p = v->p, s = v->s, seen = v->seen, cl = v->cl, cull = v->cull, base = v->base, prio = v->prio, dneg = v->dneg;
+		const int mix = pc >> 8 & 1, at = (pc & 511) * 2, lo = (known ? mix ? po_mul[at & 15] : po_steps[fast][at - PO_LO] : M[at]) & 0x3FFFF, hi = (known ? mix ? po_mul[at + 1 & 15] : po_steps[fast][at + 1 - PO_LO] : M[at + 1]) & 0x3FFFF, fa = lo & 127, fb = lo >> 7 & 127, fc = (hi << 18 >> 14 | lo >> 14) & 127, op = hi >> 3 & 7, sh = hi >> 6 & 3, tg = hi >> 8 & 127, cond = hi >> 15 & 7;
 		int a = mix ? po_mix(fa, i, p, run) : fa == 62 ? 512 | run << 4 | 14 : po_place(fa, i, rot, r, ia, ib, w, p, slot), b = mix ? po_mix(fb, i, p, run) : po_place(fb, i, rot, r, ia, ib, w, p, slot), to, neg, word = fa == 127 && !mix, div = op > 3 && op != 6, jump, pj, moves, end = 0, next, again = 0, rn, last, ring = (lo >> 3 & 15) == 12;
-		int64_t prod = (int64_t)PO_S18(M[a]) * PO_S18(M[b]), mag, q = 0, res; if (op == 0) acc = prod; else if (op == 1) acc = PO_S36(acc + prod); else if (op == 2) acc = PO_S36(acc - prod); neg = acc < 0; mag = neg ? -acc : acc; PO_SHUT(t, 1); PO_SHUT(t + 2, 1); PO_SHUT(t + 3, 1); t += 4;
+		int64_t prod = (int64_t)PO_S18(M[a]) * PO_S18(M[b]), mag, q = 0, res; if (op == 0) acc = prod; else if (op == 1) acc = PO_S36(acc + prod); else if (op == 2) acc = PO_S36(acc - prod); neg = acc < 0; mag = neg ? -acc : acc; if (t < 799990) { uint16_t z; memcpy(&z, u->shut + (t >> 3), 2); z |= PO_BITS(0xD << (t & 7)); memcpy(u->shut + (t >> 3), &z, 2); } else { PO_SHUT(t, 1); PO_SHUT(t + 2, 1); PO_SHUT(t + 3, 1); } t += 4;
 		if (div) {
-			uint64_t n, rm; int c = op & 2 ? 6 : 14, big, wide = sh == 1 && !u->fast, narrow = op & 1, qs = u->fast ? neg ^ (narrow & dneg) : narrow ? neg ^ dneg : neg && sh != 1, j;
-			n = op & 2 ? 0 : narrow ? (uint64_t)(mag & 0x3FFFFF) << 8 : (uint64_t)(mag & 0xFFFFFFF); rm = op & 2 ? mag & 0xFFFFFFF : narrow && !u->fast ? mag >> 22 & 0x3FFF : 0;
+			uint64_t n, rm; int c = op & 2 ? 6 : 14, big, wide = sh == 1 && !fast, narrow = op & 1, qs = fast ? neg ^ (narrow & dneg) : narrow ? neg ^ dneg : neg && sh != 1, j;
+			n = op & 2 ? 0 : narrow ? (uint64_t)(mag & 0x3FFFFF) << 8 : (uint64_t)(mag & 0xFFFFFFF); rm = op & 2 ? mag & 0xFFFFFFF : narrow && !fast ? mag >> 22 & 0x3FFF : 0;
 			if (op == 4 && wide) { n = prio & 256 ? (uint64_t)(prio & 255) << 2 : (uint64_t)8 << 23 | (uint64_t)(prio & 255) << 14; rm = 0; if (prio & 256) c = 0; }
-			for (j = 0; j < 2 * (c + 1); j++) { rm = (rm << 1 & 0xFFFFFFF) | (n >> 29 & 1); n = n << 1 & 0x3FFFFFFF; if (rm >= (uint64_t)dv) { rm = (rm - dv) & 0x7FFFFFF; n |= 1; } }
-			if (u->fast) q = narrow ? (n >> 9 ? 511 : (int64_t)n) : n >> 13 ? 8191 : (int64_t)n;
+			for (j = 2 * (c + 1); j && rm >= (uint64_t)dv; j--) { rm = (rm << 1 & 0xFFFFFFF) | (n >> 29 & 1); n = n << 1 & 0x3FFFFFFF; if (rm >= (uint64_t)dv) { rm = (rm - dv) & 0x7FFFFFF; n |= 1; } }	/* bit by bit as the circuit, as long as the quotient is too large */
+			if (j) { int64_t x = (int64_t)(rm << j | n >> (30 - j)), y = (int64_t)((double)x / (double)dv), z = x - y * dv; y += (z >= dv) - (z < 0); n = (n << j & 0x3FFFFFFF) | (uint64_t)y; }	/* from there on an ordinary division: the remainder is smaller than dv, of 27 bits */
+			if (fast) q = narrow ? (n >> 9 ? 511 : (int64_t)n) : n >> 13 ? 8191 : (int64_t)n;
 			else { big = n >> 19 || (!wide && n >> 13 & 63) || (narrow && !wide && n >> 9 & 15); q = big ? (wide ? 131071 : narrow ? 511 : 8191) : wide ? (int64_t)(n >> 2 & 0x1FFFF) : (int64_t)(n & 8191); }
 			if (qs) q = -q; if (op & 2 && sh == 3) q = n & 0x3FFF; PO_SHUT(t - 1, 0); t += c + 2; PO_SHUT(t - 2, 1); PO_SHUT(t - 1, 1);
 		}
-		res = sh == 0 ? (word ? acc & 255 : acc & 0x3FFFF) : sh == 1 ? (div && !u->fast ? q : acc >= (int64_t)1 << 31 ? 131071 : acc < -((int64_t)1 << 31) ? -131072 : acc >> 14) : sh == 2 ? acc >> 16 : q;
+		res = sh == 0 ? (word ? acc & 255 : acc & 0x3FFFF) : sh == 1 ? (div && !fast ? q : acc >= (int64_t)1 << 31 ? 131071 : acc < -((int64_t)1 << 31) ? -131072 : acc >> 14) : sh == 2 ? acc >> 16 : q;
 		rn = (r + 1) & 15; last = rn == e;
 		if (mix) jump = cond == 1 ? !(i == 2 && p >> 1 & 1) : cond == 4 && !(p >> 1 & 1);
 		else jump = cond == 1 ? (op != 6 ? 1 : sh == 0 ? !seen : sh == 1 ? !(any >> p & 1) : sh == 2 ? !last : p != 4) : cond == 2 ? neg || (nofog && op & 2) : cond == 3 ? !neg : cond == 4 ? i != 3 : cond == 7 ? neg : 0;
 		pj = mix || cond == 1 || cond == 4 ? jump : cond == 2 || cond == 3;
 		to = mix ? po_mix(fc, i, p, run) : po_place(fc, i, rot, r, ia, ib, w, p, slot); if ((fc & 63) != 63) M[to] = PO_S18(res);
-		if (u->store && !mix && (u->fast ? cond == 6 && !(tg & 24) : (cond == 6 && !(tg & 31)) || (fc & 63) == 60 || (cond == 6 && (fc & 63) == 57)) && u->store->ok + 1 > t - 1) {	/* a record waits for its place; the table of the runs can be read meanwhile */
-			int64_t k = t - 1, e = u->store->ok; if (e > PO_END) e = PO_END + 10; for (; k < e; k++) PO_SHUT(k, 0); PO_SHUT(e, 1); PO_SHUT(e + 1, 1); t = e + 2; if (e > PO_END) return t;
+		if (u->store && !mix && (fast ? cond == 6 && !(tg & 24) : (cond == 6 && !(tg & 31)) || (fc & 63) == 60 || (cond == 6 && (fc & 63) == 57)) && u->store->ok + 1 > t - 1) {	/* a record waits for its place; the table of the runs can be read meanwhile */
+			int64_t k = t - 1, e = u->store->ok; if (e > PO_END) e = PO_END + 10; for (; k < e; k++) PO_SHUT(k, 0); PO_SHUT(e, 1); PO_SHUT(e + 1, 1); t = e + 2; if (e > PO_END) { v->t = t; return 1; }
 		}
-		if (u->store && !u->fast && !mix && po_has8 && cond == 6 && (fc & 63) == 57 && PO_NO8(t - 1)) {
-			int64_t k = t - 1; while (PO_NO8(k)) { PO_SHUT(k, 0); k++; } while (PO_NO8(k + 1)) { PO_SHUT(k, 1); k++; while (PO_NO8(k)) { PO_SHUT(k, 0); k++; } } PO_SHUT(k, 1); PO_SHUT(k + 1, 1); t = k + 2; if (k > PO_END) return t;
+		if (u->store && !fast && !mix && po_has8 && cond == 6 && (fc & 63) == 57 && PO_NO8(t - 1)) {
+			int64_t k = t - 1; while (PO_NO8(k)) { PO_SHUT(k, 0); k++; } while (PO_NO8(k + 1)) { PO_SHUT(k, 1); k++; while (PO_NO8(k)) { PO_SHUT(k, 0); k++; } } PO_SHUT(k, 1); PO_SHUT(k + 1, 1); t = k + 2; if (k > PO_END) { v->t = t; return 1; }
 		}
 		if (mix) moves = cond == 1 && i == 2 && p >> 1 & 1;
-		else moves = (!u->fast && cond == 4 && (fc & 63) == 60 && i == 3) || (cond == 7 && neg && cull) || (cond == 2 && ring) || (cond == 1 && op == 6 && sh & 2) || (cond == 6 && ((tg & 31) == 11 || (tg & 31) == 16 || (u->fast && (tg & 31) == 7)));
+		else moves = (!fast && cond == 4 && (fc & 63) == 60 && i == 3) || (cond == 7 && neg && cull) || (cond == 2 && ring) || (cond == 1 && op == 6 && sh & 2) || (cond == 6 && ((tg & 31) == 11 || (tg & 31) == 16 || (fast && (tg & 31) == 7)));
 		next = (pc + (jump ? (tg ^ 64) - 64 : 1)) & 511; { int ja = s ? (last ? h : rn) : r, jb = s ? r : last ? h : rn; ia = ja; ib = jb; }
 		if (op == 3) { dv = mag & 0x7FFFFFF; dneg = neg; }
 		if (word) { if (i == 0) base = acc >> 8 & 255; else if (i == 1) cull = acc >> 10 & 1; else if (i == 2) prio = (prio & 256) | (acc >> 8 & 255); else { prio = (prio & 255) | (acc >> 8 & 1) << 8; *take = t; } }
@@ -109,24 +120,35 @@ static int64_t po_shape(po_unit *u, int run, int slot, int nofog, int64_t go, in
 		} else if (cond == 2) { if (ring) s = neg; }
 		else if (cond == 4) {
 			int i0 = i, r0 = r; i = (i + 1) & 3; if (i0 == 3) rot = rt; if (ring) { r = i0 == 0 ? k : last ? r : rn; if (i0 == 3) k = r0; }
-			if (!u->fast && (fc & 63) == 60 && i0 == 3) { ++*sent; again = 1; if (u->store) po_sent(u->store, t); }
+			if (!fast && (fc & 63) == 60 && i0 == 3) { ++*sent; again = 1; if (u->store) po_sent(u->store, t); }
 		} else if (cond == 5) { if (!neg) fl &= ~(1 << (tg & 7)); else any |= 1 << (tg & 7); }
 		else if (cond == 7) again = neg && cull;
 		else if (cond == 6) switch (tg & 31) {
-			case 7: if (u->fast) { ++*sent; again = 1; }
-				if (u->fast && u->store) po_sent(u->store, t); break;
-			case 19: if (!u->fast) i = 0; break;
-			case 8: prio = u->fast ? ((prio ^ (int)(acc >> 9)) & 256) | ((prio + (int)(acc >> 9)) & 255) : (prio + (int)(acc >> 9)) & 511; if (fl) end = 1; fl = 30; seen = any != 0; break;
+			case 7: if (fast) { ++*sent; again = 1; }
+				if (fast && u->store) po_sent(u->store, t); break;
+			case 19: if (!fast) i = 0; break;
+			case 8: prio = fast ? ((prio ^ (int)(acc >> 9)) & 256) | ((prio + (int)(acc >> 9)) & 255) : (prio + (int)(acc >> 9)) & 511; if (fl) end = 1; fl = 30; seen = any != 0; break;
 			case 9: if (neg) rt = i; break;
 			case 10: i = neg; break;
 			case 11: again = fl != 0; fl = 30; break;
 			case 16: { int e0 = e; h = e0; r = e0; if (w == e0) end = 1; e = w; } break;
 		}
 		if (again) { if (cl && ((k + 1) & 15) != e) { next = 169; i = rot = rt = 0; fl = 30; r = h; } else end = 1; }
-		if (end) { PO_SHUT(t, 1); return t; } if (jump != pj || moves) { PO_SHUT(t, 1); t += 2; ia = s ? (((r + 1) & 15) == e ? h : (r + 1) & 15) : r; ib = s ? r : ((r + 1) & 15) == e ? h : (r + 1) & 15; } pc = next;
-	}
-	return t; (void)base;
+		if (end) { PO_SHUT(t, 1); { v->t = t; return 1; } } if (jump != pj || moves) { PO_SHUT(t, 1); t += 2; ia = s ? (((r + 1) & 15) == e ? h : (r + 1) & 15) : r; ib = s ? r : ((r + 1) & 15) == e ? h : (r + 1) & 15; } v->pc = next;
+		v->t = t; v->acc = acc; v->dv = dv; v->i = i; v->rot = rot; v->rt = rt; v->fl = fl; v->any = any; v->r = r; v->h = h; v->e = e; v->w = w; v->k = k; v->ia = ia; v->ib = ib; v->p = p; v->s = s; v->seen = seen; v->cl = cl; v->cull = cull; v->base = base; v->prio = prio; v->dneg = dneg; return 0;
 }
+/* one polygon.  Every step of the two programs gets its own piece of code: the compiler works out beforehand what each of them does */
+#define PO_C1(n) case n: if (po_step(u, &v, fast, 1, n, run, slot, nofog, take, sent)) return v.t; break;
+#define PO_C8(n) PO_C1(n) PO_C1(n + 1) PO_C1(n + 2) PO_C1(n + 3) PO_C1(n + 4) PO_C1(n + 5) PO_C1(n + 6) PO_C1(n + 7)
+static inline __attribute__((always_inline)) int64_t po_walk(po_unit *u, const int fast, int run, int slot, int nofog, int64_t go, int64_t *take, int *sent) {
+	po_now v = {0}; int guard = 0; v.t = go + 3; v.pc = u->made && u->cr == run ? 96 : 376; v.fl = 31; v.e = 4; *sent = 0; u->made = 1; u->cr = run; PO_SHUT(go + 1, 1);
+	while (++guard < 4000) switch (v.pc) {
+		PO_C8(376) PO_C8(96) PO_C8(104) PO_C8(112) PO_C8(120) PO_C8(128) PO_C8(136) PO_C8(144) PO_C8(152) PO_C8(160) PO_C8(168) PO_C8(176) PO_C8(184) PO_C8(192) PO_C8(200) PO_C8(208) PO_C8(216) PO_C8(224)
+		default: if (po_step(u, &v, fast, 0, v.pc, run, slot, nofog, take, sent)) return v.t;
+	}
+	return v.t;
+}
+static __attribute__((noinline)) int64_t po_shape(po_unit *u, int run, int slot, int nofog, int64_t go, int64_t *take, int *sent) { return PO_FAST ? po_walk(u, 1, run, slot, nofog, go, take, sent) : po_walk(u, 0, run, slot, nofog, go, take, sent); }
 #ifndef PO_PHASE
 extern int po_phase;	/* common10.c.  Where the console's dots lie between the clocks of the chip, in ps: any value is as true as another, a console takes a new one at every start, and it moves from picture to picture.  With too much to do, a few polygons that are left out depend on it.  20400 = tests/nx3d-suite; tests/order and tests/762 take 19700 */
 #define PO_PHASE po_phase

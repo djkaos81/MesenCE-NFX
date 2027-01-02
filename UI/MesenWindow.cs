@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Mesen.Config;
 using System;
@@ -10,6 +11,9 @@ namespace Mesen;
 
 public class MesenWindow : Window
 {
+	//Windows takes the icon out of the program, Linux has to be given one for the title bar and the task bar
+	private static readonly Lazy<WindowIcon> _linuxIcon = new(() => new WindowIcon(AssetLoader.Open(new Uri("avares://Mesen/Assets/MesenIcon.png"))));
+
 	static MesenWindow()
 	{
 		PopupRoot.ClientSizeProperty.Changed.AddClassHandler<PopupRoot>((s, e) => {
@@ -23,6 +27,9 @@ public class MesenWindow : Window
 	{
 		base.OnInitialized();
 		Focusable = true;
+		if(OperatingSystem.IsLinux()) {
+			Icon = _linuxIcon.Value;
+		}
 		SetTextRenderingMode(this);
 	}
 

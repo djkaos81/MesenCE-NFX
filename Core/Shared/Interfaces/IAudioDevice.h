@@ -7,6 +7,7 @@ struct AudioStatistics
 	double AverageLatency = 0;
 	uint32_t BufferUnderrunEventCount = 0;
 	uint32_t BufferSize = 0;
+	uint32_t ExtraLatency = 0; //ms added to the latency of the settings, because the sound ran dry before
 };
 
 class IAudioDevice

@@ -22,7 +22,7 @@
 #include "Utilities/VirtualFile.h"
 
 #ifndef CORE_VERSION
-#define CORE_VERSION "1.0.0"
+#define CORE_VERSION "1.0.1"
 #endif
 
 static retro_environment_t _environment = nullptr;

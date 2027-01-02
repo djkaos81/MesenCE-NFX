@@ -8,8 +8,8 @@
     <AssemblyName>Mesen</AssemblyName>
     <RootNamespace>Mesen</RootNamespace>
     <StartupObject>Mesen.Program</StartupObject>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <FileVersion>1.0.1</FileVersion>
     <Product>MesenCE-NFX</Product>
     <AssemblyTitle>MesenCE-NFX</AssemblyTitle>
     <Copyright>(C) 2014-2026 Sour, 2026 MesenCE contributors, 2026 djkaos81</Copyright>

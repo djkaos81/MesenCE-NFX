@@ -11,6 +11,7 @@ OBJ := $(SRC:%.c=$(OUT)/%.o)
 GC ?= -Wl,--gc-sections
 .PHONY: core web clean
 core: $(OUT)/cartridge_player_libretro.$(SO)
+web: CFLAGS += -msimd128	# eight dots at once; browsers since 2021 (Safari since 2023)
 web: $(OUT)/player.js
 $(OUT)/core/%.o: core/%.c core/src/ines.h
 	@mkdir -p $(@D)
