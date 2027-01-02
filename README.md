@@ -1,3 +1,8 @@
+<p align="center"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="nfx-pictures/nfx-logo-dark.svg" />
+<img width="280" alt="NFX, NES Enhancement Chip Family" src="nfx-pictures/nfx-logo-light.svg" />
+</picture></p>
+
 # MesenCE-NFX
 An independent fork of [MesenCE](https://github.com/nesdev-org/MesenCE), not made or supported by its authors. It plays NFX Doom and other games for the NFX NES Enhancement Chip Family without the cartridge: on Windows, on Linux, and as a core for RetroArch. The other systems of MesenCE are still in it, without the broadcast data for the Satellaview.
 
